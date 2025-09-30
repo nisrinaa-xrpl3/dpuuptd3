@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Presensi</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #fff;
+        }
+
+        /* Styling untuk Tag IMG Background */
+        #background-img {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -1;
+            filter: brightness(50%) blur(2px);
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 40px auto;
+            background: rgba(0, 0, 0, 0.75);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            animation: fadeIn 1s ease-in-out;
+            position: relative;
+            z-index: 1;
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        input, select, button {
+            padding: 10px;
+            margin: 10px 0;
+            width: 100%;
+            border-radius: 8px;
+            border: none;
+            font-size: 15px;
+        }
+
+        button {
+            background: linear-gradient(45deg, #f39c12, #e67e22);
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: #fff;
+            color: #000;
+        }
+
+        table, th, td {
+            border: 1px solid #ddd;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: center;
+        }
+
+        /* Popup animasi */
+        .popup {
+            visibility: hidden;
+            position: fixed;
+            left: 50%;
+            top: 20%;
+            transform: translateX(-50%);
+            background: #27ae60;
+            color: #fff;
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.8s ease, top 0.8s ease;
+            z-index: 1000;
+        }
+
+        .popup.show {
+            visibility: visible;
+            opacity: 1;
+            top: 30%;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <img id="background-img" src="alat berat.jpg" alt="Background Kantor">
+    
+    <div class="container">
+        <h2>Aplikasi Presensi</h2>
+
+        <div id="loginForm">
+            <h3>Login Karyawan</h3>
+            <select id="nama" onchange="isiNIK()">
+                <option value="">-- Pilih Nama --</option>
+            </select>
+            <input type="text" id="nik" placeholder="NIK Pegawai" readonly>
+            <button onclick="login()">Login</button>
+        </div>
+
+        <div id="absenSection" style="display:none;">
+            <h3 id="welcomeText"></h3>
+
+            <button id="absenHadirButton" onclick="absenKaryawan('Hadir')">Absen Hadir</button>
+            <button id="absenPulangButton" onclick="absenKaryawan('Pulang')">Absen Pulang</button>
+
+            <h3>Data Absensi Hari Ini</h3>
+            <div class="table-container">
+                <table id="absenTable">
+                    <thead>
+                        <tr>
+                            <th>Nama</th>
+                            <th>NIK</th>
+                            <th>Tanggal</th>
+                            <th>Jam Hadir</th>
+                            <th>Jam Pulang</th>
+                        </tr>
+                    </thead>
+                    <tbody id="karyawanTable"></tbody>
+                </table>
+            </div>
+            <button onclick="exportCSV()">📂 Export ke CSV</button>
+
+            <h3>Daftar Belum Absen</h3>
+            <ul id="belumAbsenList" style="background:#fff;color:#000;padding:15px;border-radius:10px;"></ul>
+
+            <h3>Rekap Bulanan</h3>
+            <div class="table-container">
+                <table id="rekapTable">
+                    <thead>
+                        <tr>
+                            <th>Nama</th>
+                            <th>Jumlah Hadir</th>
+                            <th>Jumlah Pulang</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rekapBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="popup" class="popup"></div>
+
+    <script>
+        // Data karyawan
+        const karyawanData = [
+            { nama: "SOLIKIN", nik: "3374041004800004" },
+            { nama: "SUNARTO", nik: "3374063012720007" },
+            { nama: "ROCHMAD", nik: "3374041209650002" },
+            { nama: "AGUS SUMARYONO", nik: "3374031707690001" },
+            { nama: "GUNAWAN", nik: "3374042404760004" },
+            { nama: "SATYA ADIGUNA", nik: "3322010205890001" },
+            { nama: "JUMELAN", nik: "3322071404890001" },
+            { nama: "LESTANTO", nik: "3322100711700003" },
+            { nama: "WIHENDRO WIBOWO", nik: "3322041809720004" },
+            { nama: "WAHYONO", nik: "3322101205790004" },
+            { nama: "HANDONO", nik: "3321101103790003" },
+            { nama: "AGUS BUDYANTO", nik: "3374161408090001" },
+            { nama: "SURIS WIGIYANTO", nik: "3315170310850001" },
+            { nama: "MUHAMAR KADAFI", nik: "3315191203200007" },
+            { nama: "AHMAD RITADLUN", nik: "3315192811880004" },
+            { nama: "SUPRIYADI", nik: "3374140908580004" },
+            { nama: "SUPYONO", nik: "3374140908580004" },
+            { nama: "TEGUH SULISTIONO", nik: "3315180210850002" },
+            { nama: "DITO HANAFI ADINUGROHO", nik: "3374102706010002" },
+            { nama: "CHELSEA SENAL", nik: "3374091503030001" },
+            { nama: "SLAMET RIYADI", nik: "3374031001770005" },
+            { nama: "PARIYANTO", nik: "3322042204770003" },
+            { nama: "ANDRE BAGUS WICAKSONO", nik: "3374104204960002" },
+            { nama: "MUSBIKIN", nik: "3321050707670002" },
+            { nama: "PUSDIBI", nik: "3321050707670006" },
+            { nama: "SUTARNO", nik: "3374072503960003" },
+            { nama: "SUTRISNO", nik: "3374105206930004" },
+            { nama: "NURBANGGA GALIH", nik: "3374171207920002" },
+            { nama: "ANDRE PUTRA PAMUNGKAS", nik: "3314101505980003" },
+            { nama: "SUARTONO", nik: "3315172103600004" },
+            { nama: "BENNY RANO PRASETYO", nik: "3374132905980007" },
+            { nama: "TOMAS DENTOEGO SOEWITO", nik: "3374132506830003" },
+            { nama: "SUPRIYANTO", nik: "3374120505770005" },
+            { nama: "RUDIMAN", nik: "3374112807650003" },
+            { nama: "RIO GAUTAMA", nik: "3374150608870002" }
+        ];
+
+        let currentUser = null;
+        let absensi = JSON.parse(localStorage.getItem("absensi")) || [];
+
+        // --- FUNGSI UTAMA ---
+
+        // Isi dropdown nama
+        const selectNama = document.getElementById("nama");
+        karyawanData.forEach(k => {
+            const opt = document.createElement("option");
+            opt.value = k.nama;
+            opt.textContent = k.nama;
+            selectNama.appendChild(opt);
+        });
+
+        function isiNIK() {
+            const selectedNama = document.getElementById("nama").value;
+            const nikField = document.getElementById("nik");
+            const karyawan = karyawanData.find(k => k.nama === selectedNama);
+            nikField.value = karyawan ? karyawan.nik : "";
+        }
+
+        function login() {
+            const nama = document.getElementById("nama").value;
+            const nik = document.getElementById("nik").value;
+
+            if (nama && nik) {
+                currentUser = { nama, nik };
+                document.getElementById("loginForm").style.display = "none";
+                document.getElementById("absenSection").style.display = "block";
+                document.getElementById("welcomeText").innerText =
+                    "Selamat datang, " + nama + " (NIK: " + nik + ")";
+                loadAbsensi();
+                updateBelumAbsen();
+                updateRekap();
+            } else {
+                showPopup("Harap pilih nama terlebih dahulu!");
+            }
+        }
+
+        // Lokasi kantor (Semarang)
+        const kantorLat = -6.985385; // Latitude Kantor
+        const kantorLng = 110.440257; // Longitude Kantor
+        const maxDistance = 0.2; // Jarak maksimum dalam km (0.2 km = 200 meter)
+
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Radius bumi dalam km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) *
+                Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c; // Jarak dalam km
+        }
+
+        function absenKaryawan(status) {
+            showPopup("Mencari lokasi, mohon tunggu...");
+            document.getElementById('absenHadirButton').disabled = true;
+            document.getElementById('absenPulangButton').disabled = true;
+
+            if (!navigator.geolocation) {
+                showPopup("Geolocation tidak didukung browser Anda!");
+                document.getElementById('absenHadirButton').disabled = false;
+                document.getElementById('absenPulangButton').disabled = false;
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(pos => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                const distance = getDistance(lat, lng, kantorLat, kantorLng);
+
+                // --- Pengecekan Lokasi ---
+                if (distance > maxDistance) {
+                    showPopup("Anda berada di luar area kantor! (" + distance.toFixed(2) + " km)");
+                    document.getElementById('absenHadirButton').disabled = false;
+                    document.getElementById('absenPulangButton').disabled = false;
+                    return;
+                }
+                // --- Akhir Pengecekan Lokasi ---
+
+                // --- Proses Absensi ---
+                const today = new Date().toLocaleDateString('id-ID', {day: '2-digit', month: '2-digit', year: 'numeric'});
+                const time = new Date().toLocaleTimeString('id-ID');
+
+                let entry = absensi.find(a => 
+                    a.nik === currentUser.nik && 
+                    a.tanggal === today
+                );
+                
+                if (!entry) {
+                    const newEntry = { 
+                        nama: currentUser.nama, 
+                        nik: currentUser.nik, 
+                        tanggal: today, 
+                        hadir: status === "Hadir" ? time : "-", 
+                        pulang: status === "Pulang" ? time : "-",
+                    };
+                    absensi.push(newEntry);
+                    showPopup("Absen " + status + " berhasil! (Jarak: " + distance.toFixed(2) + " km)");
+                } else {
+                    if (status === "Hadir" && entry.hadir === "-") {
+                        entry.hadir = time;
+                        showPopup("Absen Hadir berhasil diperbarui! (Jarak: " + distance.toFixed(2) + " km)");
+                    } else if (status === "Pulang" && entry.pulang === "-") {
+                        entry.pulang = time;
+                        showPopup("Terima kasih, pulang berhasil dicatat! (Jarak: " + distance.toFixed(2) + " km)");
+                    } else {
+                        showPopup("Anda sudah absen " + status + " hari ini!");
+                    }
+                }
+                
+                saveAbsensi();
+                loadAbsensi();
+                updateBelumAbsen();
+                updateRekap();
+                
+                document.getElementById('absenHadirButton').disabled = false;
+                document.getElementById('absenPulangButton').disabled = false;
+
+            }, error => {
+                showPopup("Gagal mendapatkan lokasi. Pastikan izin lokasi aktif. Error: " + error.message);
+                document.getElementById('absenHadirButton').disabled = false;
+                document.getElementById('absenPulangButton').disabled = false;
+            }, {
+                enableHighAccuracy: true, // Menggunakan akurasi tinggi
+                timeout: 10000,
+                maximumAge: 0
+            });
+        }
+
+        function updateBelumAbsen() {
+            const today = new Date().toLocaleDateString('id-ID', {day: '2-digit', month: '2-digit', year: 'numeric'});
+            const belumAbsen = karyawanData
+                .filter(k => !absensi.some(a => a.nik === k.nik && a.tanggal === today && (a.hadir !== "-" || a.pulang !== "-")))
+                .map(k => "<li>" + k.nama + "</li>")
+                .join("");
+            document.getElementById("belumAbsenList").innerHTML = belumAbsen || "<li>Semua sudah absen</li>";
+        }
+
+        function updateRekap() {
+            const rekapBody = document.getElementById("rekapBody");
+            rekapBody.innerHTML = "";
+            
+            const rekapData = {};
+            
+            absensi.forEach(a => {
+                // Periksa apakah 'hadir' dan 'pulang' ada sebelum mengaksesnya
+                if (!rekapData[a.nik]) {
+                    rekapData[a.nik] = { nama: a.nama, hadirCount: 0, pulangCount: 0 };
+                }
+                if (a.hadir && a.hadir !== "-") {
+                    rekapData[a.nik].hadirCount++;
+                }
+                if (a.pulang && a.pulang !== "-") {
+                    rekapData[a.nik].pulangCount++;
+                }
+            });
+            
+            karyawanData.forEach(k => {
+                const data = rekapData[k.nik];
+                // Tampilkan hanya karyawan yang memiliki data presensi
+                if (data && (data.hadirCount > 0 || data.pulangCount > 0)) {
+                    const row = rekapBody.insertRow();
+                    row.insertCell(0).innerText = k.nama;
+                    row.insertCell(1).innerText = data.hadirCount;
+                    row.insertCell(2).innerText = data.pulangCount;
+                }
+            });
+        }
+
+        function loadAbsensi() {
+            const tableBody = document.getElementById("karyawanTable");
+            tableBody.innerHTML = "";
+            const today = new Date().toLocaleDateString('id-ID', {day: '2-digit', month: '2-digit', year: 'numeric'});
+            
+            absensi.forEach(a => {
+                if (a.tanggal === today && (a.hadir !== "-" || a.pulang !== "-")) {
+                    const newRow = tableBody.insertRow();
+                    newRow.insertCell(0).innerText = a.nama;
+                    newRow.insertCell(1).innerText = a.nik;
+                    newRow.insertCell(2).innerText = a.tanggal;
+                    newRow.insertCell(3).innerText = a.hadir;
+                    newRow.insertCell(4).innerText = a.pulang;
+                }
+            });
+        }
+
+        function saveAbsensi() {
+            localStorage.setItem("absensi", JSON.stringify(absensi));
+        }
+
+        function exportCSV() {
+            let csv = "Nama,NIK,Tanggal,Jam Hadir,Jam Pulang\n";
+            absensi.forEach(a => {
+                csv += `${a.nama},${a.nik},${a.tanggal},"${a.hadir || ""}","${a.pulang || ""}"\n`;
+            });
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.setAttribute("hidden", "");
+            a.setAttribute("href", url);
+            a.setAttribute("download", "data_absensi_geolokasi.csv"); 
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showPopup("Data berhasil diexport ke CSV!");
+        }
+
+        function showPopup(message) {
+            const popup = document.getElementById("popup");
+            // Mengatur warna pop up jika statusnya bukan error
+            popup.style.background = (message.includes("berhasil") || message.includes("Selamat datang") || message.includes("Mencari")) ? '#27ae60' : '#e74c3c';
+            
+            popup.classList.remove("show");
+            popup.innerText = message;
+            
+            setTimeout(() => {
+                popup.classList.add("show");
+                
+                setTimeout(() => {
+                    popup.classList.remove("show");
+                }, 3000);
+            }, 10);
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAbsensi();
+            updateBelumAbsen();
+            updateRekap();
+        });
+    </script>
+</body>
+</html>
